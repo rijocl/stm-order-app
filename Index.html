@@ -1,0 +1,1864 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>RIJO Order App</title>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Roboto+Mono:wght@500&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        :root {
+            --primary-color: #007bff;
+            --primary-dark: #003366;
+            --success-color: #25D366; 
+            --danger-color: #ff4444;
+            --bg-color: #f4f4f9;
+            --card-bg: #ffffff;
+            --text-color: #333;
+            --border-color: #e0e0e0;
+            --header-height: 80px; 
+            --active-blue: #e3f2fd; 
+            /* Calculator Specific Colors - Red */
+            --calc-red-bg: #fff5f5;
+            --calc-red-border: #feb2b2;
+            --calc-red-accent: #e53e3e;
+            /* Calculator Specific Colors - Blue */
+            --calc-blue-bg: #f0f7ff;
+            --calc-blue-border: #bbdefb;
+            --calc-blue-accent: #1a73e8;
+            /* Receipt Specific Colors - Light Green Theme */
+            --receipt-green: #2e7d32;
+            --receipt-bg: #f1f8e9;
+            --receipt-border: #c5e1a5;
+            --receipt-accent: #81c784;
+        }
+
+        /* Prevent pull-to-refresh and bouncing */
+        html, body {
+            height: 100%;
+            width: 100%;
+            margin: 0;
+            padding: 0;
+            overflow: hidden; 
+            overscroll-behavior-y: contain; 
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: 'Roboto', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+        }
+
+        /* Haptic Feedback (Visual Scaling) */
+        .btn:active, .stepper-btn:active, .calc-tab-btn:active, .damage-tab-btn:active, 
+        .receipt-tab-btn:active, .add-item-btn:active, .fab-review:active, .fab-clear:active,
+        .kb-key:active, .swipe-action-btn:active, .history-btn:active {
+            transform: scale(0.92) !important;
+            transition: transform 0.1s;
+        }
+
+        /* Enhanced Swipe-to-Delete/Edit Styling */
+        .review-row-wrapper, .history-row-wrapper {
+            position: relative;
+            overflow: hidden;
+            border-bottom: 1px solid #eee;
+            background-color: var(--danger-color);
+        }
+        .review-row, .history-row {
+            display: flex;
+            justify-content: flex-start;
+            align-items: center;
+            padding: 12px 15px;
+            font-size: 16px;
+            flex-wrap: wrap;
+            background: white;
+            transition: transform 0.3s ease;
+            position: relative;
+            z-index: 2;
+        }
+        .review-row.swiped, .history-row.swiped {
+            transform: translateX(-140px);
+        }
+        
+        /* Zebra Strips for Review/History List */
+        .review-row-wrapper:nth-child(even) .review-row,
+        .history-row-wrapper:nth-child(even) .history-row {
+            background-color: #f1f8ff; 
+        }
+
+        .swipe-actions {
+            position: absolute;
+            right: 0;
+            top: 0;
+            bottom: 0;
+            width: 140px;
+            display: flex;
+            z-index: 1;
+        }
+        .swipe-action-btn {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            font-size: 14px;
+            border: none;
+            cursor: pointer;
+        }
+        .btn-edit-action { background-color: #ffc107; color: #000; }
+        .btn-delete-action { background-color: var(--danger-color); }
+
+        /* Review Page Bold/Big Qty Update */
+        .review-item-qty {
+            font-weight: 800;
+            font-size: 18px;
+            color: var(--primary-dark);
+        }
+
+        /* ============================
+           APP STYLES
+           ============================ */
+        #appSection {
+            display: block;
+            height: 100vh;
+            overflow-y: auto; 
+            -webkit-overflow-scrolling: touch; 
+            padding-top: var(--header-height); 
+            padding-bottom: 180px; 
+            overscroll-behavior-y: contain;
+        }
+
+        .sticky-header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            background: var(--card-bg);
+            z-index: 1000;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            padding: 15px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .header-content {
+            width: 100%;
+            max-width: 500px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .input-wrapper { position: relative; width: 100%; }
+        .search-wrapper { flex-grow: 1; }
+
+        input[type="text"]#searchBox, input[type="text"]#partyName {
+            width: 100%;
+            padding: 12px 15px;
+            border: 1px solid var(--border-color);
+            border-radius: 25px; 
+            font-size: 16px;
+            background: #f8f9fa;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        input[type="text"]#partyName {
+            border: 2px solid #444; 
+            font-weight: 700;       
+            color: #000;
+        }
+
+        input[type="text"]:focus {
+            border-color: var(--primary-color);
+            background: #fff;
+        }
+        
+        .clear-input-btn {
+            position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+            background: none; border: none; color: #999; font-size: 20px; padding: 5px;
+            cursor: pointer; display: none; 
+        }
+
+        .info-section {
+            padding-bottom: 15px; margin-bottom: 10px; border-bottom: 1px dashed #ddd;
+        }
+
+        .title-bar {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            margin: 10px 0 15px 0;
+            flex-wrap: wrap;
+        }
+
+        .app-title {
+            margin: 0; font-size: 18px; color: var(--primary-color);
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .calc-tab-btn {
+            background: #e8f0fe;
+            color: #1a73e8;
+            border: 1px solid #1a73e8;
+            padding: 4px 8px;
+            border-radius: 15px;
+            font-size: 11px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        
+        .damage-tab-btn {
+            background: #fff5f5;
+            color: var(--calc-red-accent);
+            border: 1px solid var(--calc-red-accent);
+            padding: 4px 8px;
+            border-radius: 15px;
+            font-size: 11px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .receipt-tab-btn {
+            background: var(--receipt-bg);
+            color: var(--receipt-green);
+            border: 1px solid var(--receipt-green);
+            padding: 4px 8px;
+            border-radius: 15px;
+            font-size: 11px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .history-btn {
+            background: #eee;
+            border: none;
+            font-size: 18px;
+            padding: 4px 8px;
+            border-radius: 50%;
+            cursor: pointer;
+        }
+
+        .container {
+            padding: 15px 10px; max-width: 500px; margin: 0 auto;
+        }
+
+        #itemList {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+        }
+
+        .item-card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 12px 10px;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+            transition: transform 0.2s, background-color 0.2s;
+            border-left: 5px solid transparent;
+            width: 100%;
+            order: 0;
+            cursor: pointer;
+            scroll-margin-top: 90px; 
+        }
+
+        .item-card.highlight-row {
+            background-color: #fffde7;
+            border-left: 5px solid #fbc02d;
+        }
+
+        .item-card.active-input {
+            border-left: 5px solid var(--primary-color);
+            background-color: var(--active-blue);
+        }
+
+        .item-info { flex: 1; padding-right: 8px; min-width: 0; }
+        
+        .item-name { 
+            font-weight: 700; 
+            font-size: 15px; 
+            display: block; 
+            white-space: normal; 
+            word-wrap: break-word;
+            color: #222;
+        }
+        
+        .item-controls { display: flex; align-items: center; gap: 5px; }
+        
+        .stepper-control {
+            display: flex; align-items: center;
+            border: 1px solid var(--border-color);
+            border-radius: 8px; overflow: hidden; background: #fff;
+        }
+
+        .stepper-btn {
+            background: #f8f9fa; color: var(--primary-dark); border: none;
+            padding: 8px 8px; cursor: pointer; font-size: 18px; font-weight: 500;
+            line-height: 1; height: 38px; display: flex; align-items: center;
+            justify-content: center; user-select: none; flex-shrink: 0;
+        }
+
+        input.qty-input {
+            width: 45px; padding: 8px 2px; border: none; border-radius: 0;
+            text-align: center; font-size: 15px; font-weight: bold;
+            height: 38px; box-shadow: none; background: #fff; color: #333;
+            pointer-events: auto;
+        }
+
+        select {
+            padding: 8px 2px; 
+            border: 1px solid var(--border-color);
+            border-radius: 8px; 
+            background: #fff; 
+            font-size: 13px; 
+            font-weight: bold;
+            width: 55px; 
+            flex-shrink: 0;
+            text-align: center;
+            text-align-last: center;
+            appearance: none;
+            -webkit-appearance: none;
+            -moz-appearance: none;
+        }
+
+        /* --- KEYBOARD --- */
+        #customKeyboard, #calcKeyboard, #damageKeyboard, #receiptKeyboard {
+            position: fixed;
+            bottom: 0; 
+            left: 0; 
+            width: 100%;
+            background: transparent; 
+            z-index: 10000; 
+            display: none; 
+            flex-direction: column;
+            user-select: none;
+            padding: 0; 
+        }
+        
+        #customKeyboard.active, #calcKeyboard.active, #damageKeyboard.active, #receiptKeyboard.active { display: flex; }
+
+        .kb-keys {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 0px; 
+        }
+
+        .kb-key {
+            background: linear-gradient(to bottom, rgba(255,255,255,0.7) 0%, rgba(255,255,255,0.1) 50%, rgba(0,0,0,0.05) 51%, rgba(0,0,0,0.1) 100%), var(--active-blue);
+            box-shadow: 0 2px 0 rgba(0,0,0,0.2), inset 0 1px 1px rgba(255,255,255,0.8);
+            border: 1px solid rgba(0,0,0,0.15);
+            height: 35px;
+            font-size: 28px;
+            font-weight: 800;
+            color: var(--primary-dark);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            border-radius: 6px; 
+            margin: 2px; 
+            transition: all 0.05s;
+        }
+        
+        .kb-key:active { 
+            background: #bbdefb; 
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.2);
+            transform: translateY(1px);
+        }
+        
+        .kb-key.backspace { color: var(--danger-color); font-size: 20px; }
+        
+        .kb-key.decimal { 
+            font-size: 42px; 
+            font-weight: 900; 
+            line-height: 35px; 
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding-bottom: 0; 
+        }
+
+        /* --- FAB --- */
+        .fab-container {
+            position: fixed;
+            bottom: 30px; 
+            width: 100%; left: 50%; padding: 0 20px;
+            display: flex; justify-content: space-between; 
+            pointer-events: none; 
+            z-index: 11000;
+            max-width: 500px; margin: 0 auto;
+            transition: bottom 0.2s ease-out;
+            transform: translateX(-50%);
+        }
+
+        .fab-container.keyboard-open {
+            bottom: 90px; 
+        }
+
+        .fab-clear, .fab-review {
+            pointer-events: auto; box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            border: none; cursor: pointer; transform: scale(0); transition: 0.3s;
+        }
+        .fab-clear {
+            width: 50px; height: 50px; border-radius: 50%;
+            background-color: #ffeaea; color: var(--danger-color); font-size: 20px;
+        }
+        .fab-review {
+            background-color: var(--success-color); color: white;
+            padding: 12px 25px; border-radius: 30px; font-weight: 700; font-size: 16px;
+            display: flex; gap: 10px; align-items: center;
+        }
+        .fab-clear.visible, .fab-review.visible { transform: scale(1); }
+        .fab-badge { background: white; color: var(--success-color); padding: 2px 8px; border-radius: 15px; font-size: 14px; }
+
+        /* --- MODALS --- */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5); 
+            z-index: 12000; 
+            display: none;
+            justify-content: center; align-items: center; opacity: 0; transition: opacity 0.3s;
+        }
+        .modal-overlay.open { display: flex; opacity: 1; }
+        
+        .modal {
+            background: white; width: 90%; max-width: 500px; border-radius: 15px;
+            padding: 20px; box-shadow: 0 5px 20px rgba(0,0,0,0.2);
+            transform: translateY(20px); transition: transform 0.3s;
+            display: flex; flex-direction: column; max-height: 80vh;
+        }
+        
+        #reviewModal .modal, #addModal .modal, #calcModal .modal, #damageModal .modal, #receiptModal .modal, #historyModal .modal {
+            width: 100%; height: 100%; max-width: 100%; max-height: 100%;
+            border-radius: 0; padding: 0; transform: none; display: flex; flex-direction: column;
+        }
+
+        .modal-header {
+            padding: 15px; background-color: #fff; border-bottom: 1px solid #ddd;
+            display: flex; justify-content: space-between; align-items: center; flex-shrink: 0;
+        }
+
+        .modal-body {
+            padding: 0; flex: 1; overflow-y: auto; background-color: #fff;
+        }
+
+        .modal-actions {
+            padding: 15px; background-color: #fff; border-top: 1px solid #eee;
+            display: flex; gap: 10px; flex-shrink: 0;
+        }
+
+        .btn { flex: 1; padding: 15px; border: none; border-radius: 8px; font-size: 16px; font-weight: 500; cursor: pointer; color: white; display: flex; justify-content: center; align-items: center; gap: 8px; }
+        .btn-copy { background-color: var(--primary-color); }
+        .btn-whatsapp { background-color: var(--success-color); }
+        .btn-add { background: var(--primary-color); width: 100%; padding: 12px; }
+        .btn-clear-mem { background: var(--danger-color); }
+        .btn-share-all { background: var(--primary-color); }
+        .add-item-btn { background: var(--primary-color); color: white; padding: 10px 20px; border: none; border-radius: 25px; font-size: 16px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+        .close-modal { background: none; border: none; font-size: 28px; color: #999; cursor: pointer; padding: 0 10px;}
+
+        /* --- HISTORY STYLES --- */
+        .history-search-container {
+            padding: 10px 15px;
+            background: #fff;
+            border-bottom: 1px solid #eee;
+            position: sticky;
+            top: 0;
+            z-index: 5;
+        }
+        .history-item-content {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+        }
+        .history-name { font-weight: bold; font-size: 1.1em; color: var(--primary-dark); display: block; }
+        .history-date { font-size: 0.85em; color: #777; }
+
+        /* --- ADD CUSTOM ITEM --- */
+        .custom-row { display: flex; align-items: center; padding: 10px 15px; border-bottom: 1px solid #eee; gap: 8px; }
+        .custom-input-name { flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 14px; }
+        .custom-input-qty { width: 55px; padding: 10px 2px; border: 1px solid #ccc; border-radius: 6px; text-align: center; font-size: 14px; font-weight: bold; }
+        .custom-select-unit { width: 70px; padding: 9px 2px; border: 1px solid #ccc; border-radius: 6px; background: #fff; font-size: 13px; }
+        .custom-delete-btn { background: none; border: none; color: #ff4444; font-size: 24px; padding: 0 5px; cursor: pointer; }
+        .add-row-container { padding: 15px; text-align: center; }
+        .btn-add-row { background: none; border: 2px dashed var(--primary-color); color: var(--primary-color); padding: 10px 20px; border-radius: 20px; font-weight: bold; cursor: pointer; width: 100%; }
+
+        /* --- CALCULATOR STYLES --- */
+        #damageModal .modal-body { background-color: var(--calc-red-bg); }
+        #damageModal .modal-header { border-bottom: 2px solid var(--calc-red-border); padding: 8px 15px; }
+        
+        #calcModal .modal-body { background-color: var(--calc-blue-bg); }
+        #calcModal .modal-header { border-bottom: 2px solid var(--calc-blue-border); padding: 8px 15px; }
+        #calcModal .modal-title { color: var(--calc-blue-accent) !important; }
+
+        .calc-container { padding: 10px 15px 50px 15px; }
+        .calc-input-group { margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+        .calc-input-group label { font-weight: 800; font-size: 1.1em; color: #444; flex: 1; }
+        .calc-input-group input { width: 120px; padding: 8px; border: 2px solid var(--calc-red-border); border-radius: 8px; font-size: 1.2em; font-weight: 700; text-align: center; background: #fff; outline: none; transition: border-color 0.2s; }
+        
+        #calcModal .calc-input-group input:focus { border-color: var(--calc-blue-accent); }
+        #damageModal .calc-input-group input:focus { border-color: var(--calc-red-accent); }
+
+        #calcModal .calc-input-group input { border-color: var(--calc-blue-border); }
+        .calc-results-box { border: 2px solid var(--calc-red-border); border-radius: 12px; overflow: hidden; margin-top: 5px; background: #fff;}
+        #calcModal .calc-results-box { border-color: var(--calc-blue-border); }
+        .calc-row { display: flex; justify-content: space-between; padding: 6px 15px; font-size: 1.1em; border-bottom: 1px solid var(--calc-red-bg); }
+        #calcModal .calc-row { border-bottom-color: var(--calc-blue-bg); }
+        .calc-label { color: #555; font-weight: 500; }
+        .calc-value { font-weight: 800; color: #000; font-size: 1.1em; }
+        .calc-highlight { background-color: #fed7d7 !important; border-top: 2px solid var(--calc-red-accent); border-bottom: 2px solid var(--calc-red-accent); }
+        #calcModal .calc-highlight { background-color: #e3f2fd !important; border-color: var(--calc-blue-accent); }
+        
+        #damageKeyboard .kb-key { background: linear-gradient(to bottom, rgba(255,255,255,0.7) 0%, rgba(255,255,255,0.1) 50%, rgba(0,0,0,0.05) 51%, rgba(0,0,0,0.1) 100%), var(--calc-red-bg); border-color: var(--calc-red-border); color: var(--calc-red-accent); }
+        #calcKeyboard .kb-key { background: linear-gradient(to bottom, rgba(255,255,255,0.7) 0%, rgba(255,255,255,0.1) 50%, rgba(0,0,0,0.05) 51%, rgba(0,0,0,0.1) 100%), var(--calc-blue-bg); border-color: var(--calc-blue-border); color: var(--calc-blue-accent); }
+
+        /* --- RECEIPT STYLES --- */
+        #receiptModal .modal-body { padding: 12px; background: var(--receipt-bg); }
+        #receiptModal .modal-header { border-bottom: 2px solid var(--receipt-border); }
+        .section-label { font-size: 0.8em; font-weight: 800; color: #1b5e20; margin: 15px 0 8px 0; display: block; border-bottom: 2px solid var(--receipt-border); text-transform: uppercase; }
+        .rcpt-input-row { display: grid; grid-template-columns: 1.2fr 1fr; gap: 8px; margin-bottom: 8px; }
+        .rcpt-group { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+        .rcpt-group label { font-weight: 800; color: #1b5e20; font-size: 0.9em; }
+        
+        .rcpt-group input, .rcpt-group select { 
+            width: 100%; 
+            padding: 10px; 
+            border: 2px solid var(--receipt-border); 
+            border-radius: 8px; 
+            font-size: 1.1em; 
+            font-weight: 800; 
+            background: #fff; 
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        .rcpt-group input:focus, .rcpt-group select:focus { 
+            border-color: var(--receipt-green); 
+            box-shadow: 0 0 0 3px rgba(46, 125, 50, 0.1);
+        }
+        
+        .bill-grid { display: grid; grid-template-columns: 0.7fr 1.1fr 1.1fr 45px; gap: 6px; margin-bottom: 10px; align-items: end; }
+        .pay-grid { display: grid; grid-template-columns: 1fr 1fr 45px; gap: 6px; margin-bottom: 5px; align-items: end; }
+        .chq-grid-sub { display: grid; grid-template-columns: 0.8fr 1.1fr 1.1fr; gap: 6px; background: #e8f5e9; padding: 10px; border-radius: 8px; margin-bottom: 10px; border: 1px solid var(--receipt-border); }
+        
+        .btn-action { color: white; border: none; height: 48px; border-radius: 8px; font-weight: 900; cursor: pointer; display: flex; align-items: center; justify-content: center; width: 100%; }
+        .btn-add { background: var(--receipt-green); font-size: 1.8em; }
+        .btn-del { background: #d32f2f; font-size: 1.2em; }
+        
+        .balance-box { background: #fff; padding: 15px; border-radius: 12px; border: 3px solid var(--receipt-border); margin: 15px 0; }
+        .bal-row { display: flex; justify-content: space-between; font-weight: 900; color: #1b5e20; margin-bottom: 8px; font-size: 1.1em; align-items: center; }
+        .bal-row.total-bal { color: var(--receipt-green); font-size: 1.3em; border-top: 2px dashed var(--receipt-border); padding-top: 10px; margin-top: 10px; }
+        
+        #received_amt { 
+            width: 120px; 
+            text-align: right; 
+            border: 2.5px solid var(--receipt-green); 
+            height: 45px; 
+            font-size: 1.1em; 
+            border-radius: 8px; 
+            outline: none;
+        }
+        #received_amt:focus {
+            box-shadow: 0 0 0 3px rgba(46, 125, 50, 0.2);
+        }
+        
+        .rcpt-btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+        .btn-rcpt-wa { width: 100%; padding: 14px 8px; color: white; border: none; border-radius: 10px; font-size: 0.95em; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px; text-align: center; }
+        .btn-rcpt-customer { background: #388e3c; border-bottom: 4px solid #1b5e20; }
+        .btn-rcpt-salesman { background: #0288d1; border-bottom: 4px solid #01579b; }
+        .btn-rcpt-pdf { background: #ef6c00; border-bottom: 4px solid #e65100; }
+        .btn-rcpt-copy { background: #7b1fa2; border-bottom: 4px solid #4a148c; }
+
+        #receiptKeyboard .kb-key { 
+            background: linear-gradient(to bottom, rgba(255,255,255,0.7) 0%, rgba(255,255,255,0.1) 50%, rgba(0,0,0,0.05) 51%, rgba(0,0,0,0.1) 100%), #fff; 
+            border: 1px solid var(--receipt-border); 
+            color: var(--receipt-green);
+        }
+
+        #receiptModal input[type="date"] {
+            position: relative;
+        }
+        #receiptModal input[type="date"]::before {
+            content: "Date";
+            position: absolute;
+            color: #888;
+            left: 10px;
+            pointer-events: none;
+            display: inline-block;
+            width: 80%;
+            background: white; 
+        }
+        #receiptModal input[type="date"]:focus::before,
+        #receiptModal input[type="date"]:not(:placeholder-shown)::before {
+            display: none !important;
+            content: "" !important;
+        }
+        
+    </style>
+
+<meta name="theme-color" content="#1976d2"/>
+<link rel="manifest" href="manifest.json">
+</head>
+<body>
+
+    <div id="appSection">
+        <header class="sticky-header">
+            <div class="header-content">
+                <div class="input-wrapper search-wrapper">
+                    <input type="text" id="searchBox" onkeyup="filterTable(true)" placeholder="Search items...">
+                    <button id="clearSearchBtn" class="clear-input-btn" onclick="clearSearch()">×</button>
+                </div>
+                <button class="add-item-btn" onclick="openAddModal()">+ Add</button>
+            </div>
+        </header>
+
+        <div class="container">
+            <div class="info-section">
+                <div class="title-bar">
+                    <h1 class="app-title">Order Form</h1>
+                    <button class="history-btn" onclick="openHistoryModal()" title="Order History">⚙️</button>
+                    <button class="calc-tab-btn" onclick="openCalcModal()">Scheme</button>
+                    <button class="damage-tab-btn" onclick="openDamageModal()">Damage</button>
+                    <button class="receipt-tab-btn" onclick="openReceiptModal()">Receipt</button>
+                </div>
+                <div class="input-wrapper">
+                    <input type="text" id="partyName" placeholder="Enter Party Name / ID" oninput="togglePartyClearBtn()">
+                    <button id="clearPartyBtn" class="clear-input-btn" onclick="clearPartyName()">×</button>
+                </div>
+            </div>
+
+            <div id="itemList"></div>
+        </div>
+
+        <div id="fabContainer" class="fab-container">
+            <button id="clearFormFab" class="fab-clear" onclick="confirmClearForm()" title="Clear Form">🗑️</button>
+            <button id="reviewOrderFab" class="fab-review" onclick="generateOrder()" title="Review Order">
+                ✓ <span id="reviewItemCount" class="fab-badge">0</span>
+            </button>
+        </div>
+
+        <div id="customKeyboard">
+            <div class="kb-keys">
+                <div class="kb-key" onclick="pressKey('1')">1</div>
+                <div class="kb-key" onclick="pressKey('2')">2</div>
+                <div class="kb-key" onclick="pressKey('3')">3</div>
+                <div class="kb-key" onclick="pressKey('4')">4</div>
+                <div class="kb-key" onclick="pressKey('5')">5</div>
+                <div class="kb-key backspace" onclick="pressKey('backspace')">⌫</div>
+                <div class="kb-key" onclick="pressKey('6')">6</div>
+                <div class="kb-key" onclick="pressKey('7')">7</div>
+                <div class="kb-key" onclick="pressKey('8')">8</div>
+                <div class="kb-key" onclick="pressKey('9')">9</div>
+                <div class="kb-key" onclick="pressKey('0')">0</div>
+                <div class="kb-key decimal" onclick="pressKey('.')">.</div>
+            </div>
+        </div>
+
+        <div class="modal-overlay" id="reviewModal">
+            <div class="modal">
+                <div class="modal-header">
+                    <span class="modal-title" id="reviewModalTitle" style="font-size: 18px; font-weight: bold;">Review Order</span>
+                    <button class="close-modal" onclick="closeModal('reviewModal')">×</button>
+                </div>
+                <div class="modal-body">
+                    <div id="reviewListContainer"></div>
+                    <textarea id="hiddenClipboard" style="position:absolute; left:-9999px;" readonly></textarea>
+                </div>
+                <div class="modal-actions">
+                    <button class="btn btn-copy" onclick="copyToClipboard('.btn-copy', 'hiddenClipboard')">📋 Copy</button>
+                    <button class="btn btn-whatsapp" onclick="sendToWhatsApp()">💬 WhatsApp</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="modal-overlay" id="historyModal">
+            <div class="modal">
+                <div class="modal-header">
+                    <span class="modal-title" style="font-weight: bold;">Daily Order History</span>
+                    <button class="close-modal" onclick="closeModal('historyModal')">×</button>
+                </div>
+                <div class="history-search-container">
+                    <div class="input-wrapper">
+                        <input type="text" id="historySearchBox" onkeyup="filterHistory()" placeholder="Search shops in history...">
+                        <button id="clearHistorySearchBtn" class="clear-input-btn" onclick="clearHistorySearch()">×</button>
+                    </div>
+                </div>
+                <div class="modal-body" id="historyListContainer">
+                    </div>
+                <div class="modal-actions">
+                    <button class="btn btn-share-all" onclick="shareDailySummary()">📤 Share All</button>
+                    <button class="btn btn-clear-mem" onclick="clearAllHistory()">🗑️ Clear Memory</button>
+                </div>
+            </div>
+        </div>
+        
+        <div class="modal-overlay" id="addModal">
+            <div class="modal">
+                <div class="modal-header">
+                    <span class="modal-title" style="font-weight: bold;">Add Custom Items</span>
+                    <button class="close-modal" onclick="closeModal('addModal')">×</button>
+                </div>
+                <div class="modal-body">
+                    <div id="customItemsList"></div>
+                    <div class="add-row-container">
+                        <button class="btn-add-row" onclick="addCustomRow()">+ Add Another Line</button>
+                    </div>
+                </div>
+                <div class="modal-actions">
+                    <button class="btn btn-add" onclick="saveCustomItems()">+ Add to List</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="modal-overlay" id="calcModal">
+            <div class="modal">
+                <div class="modal-header">
+                    <span class="modal-title" style="font-weight: 800; font-size: 1.2em;">Scheme Calculator</span>
+                    <button class="close-modal" onclick="closeModal('calcModal')">×</button>
+                </div>
+                <div class="modal-body" id="calcModalBody">
+                    <div class="calc-container">
+                        <div class="calc-input-group">
+                            <label>MRP</label>
+                            <input type="text" inputmode="none" id="mrp" placeholder="0" onfocus="openCalcKeyboard('mrp')">
+                        </div>
+                        <div class="calc-input-group">
+                            <label>Scheme %</label>
+                            <input type="text" inputmode="none" id="scheme_pct" placeholder="0" onfocus="openCalcKeyboard('scheme_pct')">
+                        </div>
+                        <div class="calc-input-group">
+                            <label>Cash Disc %</label>
+                            <input type="text" inputmode="none" id="cd_pct" placeholder="0" onfocus="openCalcKeyboard('cd_pct')">
+                        </div>
+                        <div class="calc-input-group">
+                            <label>Buy (Qty) + 1 Free</label>
+                            <input type="text" inputmode="none" id="free_offer_qty" placeholder="0" onfocus="openCalcKeyboard('free_offer_qty')">
+                        </div>
+
+                        <div class="calc-results-box">
+                            <div class="calc-row"><span class="calc-label">Margin 12% Price:</span> <span class="calc-value" id="price_margin">0.000</span></div>
+                            <div class="calc-row"><span class="calc-label">Scheme Amount:</span> <span class="calc-value" id="scheme_amt">0.000</span></div>
+                            <div class="calc-row"><span class="calc-label">Price After Scheme:</span> <span class="calc-value" id="price_after_scheme">0.000</span></div>
+                            <div class="calc-row"><span class="calc-label">CD Amount:</span> <span class="calc-value" id="cd_amt">0.000</span></div>
+                            <div class="calc-row calc-highlight"><span class="calc-label">NORMAL PRICE:</span> <span class="calc-value" id="normal">0.000</span></div>
+                            <div class="calc-row calc-highlight">
+                                <span class="calc-label" id="free_offer_label">Free Offer Price:</span> 
+                                <span class="calc-value" id="free_offer_result">0.000</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div id="calcKeyboard">
+                    <div class="kb-keys">
+                        <div class="kb-key" onclick="pressCalcKey('1')">1</div>
+                        <div class="kb-key" onclick="pressCalcKey('2')">2</div>
+                        <div class="kb-key" onclick="pressCalcKey('3')">3</div>
+                        <div class="kb-key" onclick="pressCalcKey('4')">4</div>
+                        <div class="kb-key" onclick="pressCalcKey('5')">5</div>
+                        <div class="kb-key backspace" onclick="pressCalcKey('backspace')">⌫</div>
+                        <div class="kb-key" onclick="pressCalcKey('6')">6</div>
+                        <div class="kb-key" onclick="pressCalcKey('7')">7</div>
+                        <div class="kb-key" onclick="pressCalcKey('8')">8</div>
+                        <div class="kb-key" onclick="pressCalcKey('9')">9</div>
+                        <div class="kb-key" onclick="pressCalcKey('0')">0</div>
+                        <div class="kb-key decimal" onclick="pressCalcKey('.')">.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="modal-overlay" id="damageModal">
+            <div class="modal">
+                <div class="modal-header">
+                    <span class="modal-title" style="font-weight: 800; font-size: 1.2em; color: var(--calc-red-accent);">Damage Calculation</span>
+                    <button class="close-modal" onclick="closeModal('damageModal')">×</button>
+                </div>
+                <div class="modal-body" id="damageModalBody">
+                    <div class="calc-container">
+                        <div class="calc-input-group">
+                            <label>Damage MRP</label>
+                            <input type="text" inputmode="none" id="dmrp" placeholder="0" onfocus="openDamageKeyboard('dmrp')">
+                        </div>
+                        <div class="calc-results-box">
+                            <div class="calc-row"><span class="calc-label">Damage PP (25%):</span> <span class="calc-value" id="dpp">0.000</span></div>
+                            <div class="calc-row"><span class="calc-label">Damage SF (15%):</span> <span class="calc-value" id="dsf">0.000</span></div>
+                        </div>
+                    </div>
+                </div>
+                <div id="damageKeyboard">
+                    <div class="kb-keys">
+                        <div class="kb-key" onclick="pressDamageKey('1')">1</div>
+                        <div class="kb-key" onclick="pressDamageKey('2')">2</div>
+                        <div class="kb-key" onclick="pressDamageKey('3')">3</div>
+                        <div class="kb-key" onclick="pressDamageKey('4')">4</div>
+                        <div class="kb-key" onclick="pressDamageKey('5')">5</div>
+                        <div class="kb-key backspace" onclick="pressDamageKey('backspace')">⌫</div>
+                        <div class="kb-key" onclick="pressDamageKey('6')">6</div>
+                        <div class="kb-key" onclick="pressDamageKey('7')">7</div>
+                        <div class="kb-key" onclick="pressDamageKey('8')">8</div>
+                        <div class="kb-key" onclick="pressDamageKey('9')">9</div>
+                        <div class="kb-key" onclick="pressDamageKey('0')">0</div>
+                        <div class="kb-key decimal" onclick="pressDamageKey('.')">.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="modal-overlay" id="receiptModal">
+            <div class="modal">
+                <div class="modal-header">
+                    <span class="modal-title" style="font-weight: 800; font-size: 1.2em; color: var(--receipt-green);">Payment Receipt</span>
+                    <button class="close-modal" onclick="closeModal('receiptModal')">×</button>
+                </div>
+                <div class="modal-body" id="receiptModalBody">
+                    <div class="rcpt-input-row">
+                        <div class="rcpt-group"><label>Receipt Date *</label><input type="date" id="receipt_date" required placeholder=" "></div>
+                        <div class="rcpt-group"><label>Salesman</label><input type="text" id="salesman" value="Rijo" readonly></div>
+                    </div>
+                    <div class="rcpt-input-row">
+                        <div class="rcpt-group"><label>Customer Name *</label><input type="text" id="cust_name" placeholder="Name"></div>
+                        <div class="rcpt-group"><label>WhatsApp No.</label><input type="tel" id="cust_phone" placeholder="91..."></div>
+                    </div>
+                    <span class="section-label">Bill Details</span>
+                    <div id="bill_container"></div>
+                    <span class="section-label">Payment Methods</span>
+                    <div id="payment_container"></div>
+                    <span class="section-label">Remarks</span>
+                    <div class="rcpt-group">
+                        <input type="text" id="rcpt_remarks" placeholder="Enter remarks here...">
+                    </div>
+                    <div class="balance-box">
+                        <div class="bal-row"><span>Total Bill:</span> <span id="disp_total_bill">0.00</span></div>
+                        <div class="bal-row">
+                            <span>Received:</span>
+                            <input type="text" id="received_amt" class="amt-limit" placeholder="0.00" readonly>
+                        </div>
+                        <div class="bal-row total-bal"><span>Balance:</span> <span id="disp_balance">0.00</span></div>
+                    </div>
+                    <textarea id="hiddenRcptClipboard" style="position:absolute; left:-9999px;" readonly></textarea>
+                    <div class="rcpt-btn-grid">
+                        <button class="btn-rcpt-wa btn-rcpt-customer" onclick="sendReceiptToCustomer()">To Customer 👤</button>
+                        <button class="btn-rcpt-wa btn-rcpt-salesman" onclick="sendToSalesman()">To Salesman 💼</button>
+                        <button class="btn-rcpt-wa btn-rcpt-pdf" onclick="handleWhatsAppPDF('group')">PDF Receipt 📄</button>
+                        <button class="btn-rcpt-wa btn-rcpt-copy" onclick="copyReceiptText()">Copy Text 📋</button>
+                    </div>
+                </div>
+                <div id="receiptKeyboard">
+                    <div class="kb-keys">
+                        <div class="kb-key" onclick="pressReceiptKey('1')">1</div>
+                        <div class="kb-key" onclick="pressReceiptKey('2')">2</div>
+                        <div class="kb-key" onclick="pressReceiptKey('3')">3</div>
+                        <div class="kb-key" onclick="pressReceiptKey('4')">4</div>
+                        <div class="kb-key" onclick="pressReceiptKey('5')">5</div>
+                        <div class="kb-key backspace" onclick="pressReceiptKey('backspace')">⌫</div>
+                        <div class="kb-key" onclick="pressReceiptKey('6')">6</div>
+                        <div class="kb-key" onclick="pressReceiptKey('7')">7</div>
+                        <div class="kb-key" onclick="pressReceiptKey('8')">8</div>
+                        <div class="kb-key" onclick="pressReceiptKey('9')">9</div>
+                        <div class="kb-key" onclick="pressReceiptKey('0')">0</div>
+                        <div class="kb-key decimal" onclick="pressReceiptKey('.')">.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<script>
+    const items = [
+        { name: "LUX WHITE RS.10", units: ["BOX", "NOS", "DEZ"], default: "BOX" },
+        { name: "LUX PINK RS.10", units: ["BOX", "NOS", "DEZ"], default: "BOX" },
+        { name: "LUX SANDAL RS.10", units: ["BOX", "NOS", "DEZ"], default: "BOX" },
+        { name: "LIFBUOY RED RS.10", units: ["BOX", "NOS", "DEZ"], default: "BOX" },
+        { name: "LUX WHITE RS.38", units: ["BOX", "NOS", "DEZ"], default: "BOX" },
+        { name: "LUX PINK RS.38", units: ["BOX", "NOS", "DEZ"], default: "BOX" },
+        { name: "LIFEBUOY RED RS.36", units: ["BOX", "NOS", "DEZ"], default: "BOX" },
+        { name: "REXONA RS.40", units: ["BOX", "NOS", "DEZ"], default: "BOX" },
+        { name: "HAMAM RS.38", units: ["BOX", "NOS", "DEZ"], default: "BOX" },
+        { name: "PEARS RS.35", units: ["BOX", "NOS", "DEZ"], default: "BOX" },
+        { name: "PEARS RS.50", units: ["BOX", "NOS", "DEZ"], default: "BOX" },
+        { name: "PEARS SET RS.156", units: ["BOX", "NOS", "DEZ"], default: "BOX" },
+        { name: "PEARS SET RS.203", units: ["BOX", "NOS", "DEZ"], default: "BOX" },
+        { name: "DOVE RS.30", units: ["BOX", "NOS", "DEZ"], default: "BOX" },
+        { name: "DOVE RS.58", units: ["BOX", "NOS", "DEZ"], default: "BOX" },
+        { name: "DOVE SET RS.142", units: ["BOX", "NOS", "DEZ"], default: "BOX" },
+        { name: "SUNL KATTA RS.30", units: ["BOX"], default: "BOX" },
+        { name: "SURF BAR RS.10", units: ["BOX"], default: "BOX" },
+        { name: "RIN BAR RS.10", units: ["BOX"], default: "BOX" },
+        { name: "VIM BAR RS.5", units: ["BOX"], default: "BOX" },
+        { name: "VIM BAR RS.10", units: ["BOX"], default: "BOX" },
+        { name: "VIM BAR RS.20", units: ["BOX"], default: "BOX" },
+        { name: "VIM LIQ POU RS.15", units: ["BOX"], default: "BOX" },
+        { name: "VIM LIQ POU RS.25", units: ["BOX", "NOS", "DEZ"], default: "BOX" },
+        { name: "VIM LIQ POU RS.99", units: ["BOX", "NOS", "DEZ"], default: "BOX" },
+        { name: "VIM LIQ BOT RS.60", units: ["BOX", "PKT", "NOS"], default: "BOX" },
+        { name: "VIM LIQ BOT RS.135", units: ["BOX", "PKT", "NOS"], default: "BOX" },
+        { name: "VIM LIQ BOT RS.210", units: ["BOX", "NOS"], default: "BOX" },
+        { name: "COM BLUE MALA RS.4", units: ["BOX"], default: "BOX" },
+        { name: "COM PINK MALA RS.4", units: ["BOX"], default: "BOX" },
+        { name: "COM BLACK MALA (ANY) RS.4", units: ["BOX"], default: "BOX" },
+        { name: "COM BLACK MALA (MIX) RS.4", units: ["BOX"], default: "BOX" },
+        { name: "COM ROYAL MALA RS.4", units: ["BOX"], default: "BOX" },
+        { name: "COM DESIRE MALA RS.4", units: ["BOX"], default: "BOX" },
+        { name: "COM BLUE RS.58", units: ["BOX", "NOS", "DEZ"], default: "BOX" },
+        { name: "COM PINK RS.58", units: ["BOX", "NOS", "DEZ"], default: "BOX" },
+        { name: "COM BLACK (ANY/MIX) RS.65", units: ["BOX", "NOS", "DEZ"], default: "BOX" },
+        { name: "COM ROYAL RS.65", units: ["BOX", "NOS", "DEZ"], default: "BOX" },
+        { name: "COM DESIRE RS.65", units: ["BOX", "NOS", "DEZ"], default: "BOX" },
+        { name: "COM POUCH RS.99", units: ["BOX", "NOS", "DEZ"], default: "BOX" },
+        { name: "COM BLUE RS.120", units: ["BOX", "NOS", "DEZ"], default: "BOX" },
+        { name: "COM BLUE RS.235", units: ["BOX", "NOS", "DEZ"], default: "BOX" },
+        { name: "COM PINK RS.235", units: ["BOX", "NOS", "DEZ"], default: "BOX" },
+        { name: "COM GREEN RS.235", units: ["BOX", "NOS", "DEZ"], default: "BOX" },
+        { name: "COM BLACK (ANY/MIX) RS.245", units: ["BOX", "NOS", "DEZ"], default: "BOX" },
+        { name: "COM DESIRE RS.245", units: ["BOX", "NOS", "DEZ"], default: "BOX" },
+        { name: "COM ROYAL RS.245", units: ["BOX", "NOS", "DEZ"], default: "BOX" },
+        { name: "SUNL PWD 500G RS.57", units: ["BAG"], default: "BAG" },
+        { name: "SUNL PWD 1KG RS.110", units: ["BAG"], default: "BAG" },
+        { name: "SUNL PWD 4KG RS.430", units: ["BAG"], default: "BAG" },
+        { name: "SURF PWD MALA RS.10", units: ["BAG"], default: "BAG" },
+        { name: "SURF PWD 500G RS.89", units: ["BAG"], default: "BAG" },
+        { name: "SURF PWD 1KG RS.178", units: ["BAG"], default: "BAG" },
+        { name: "SURF PWD 3KG RS.430", units: ["BAG"], default: "BAG" },
+        { name: "WHEEL PWD 500G RS.39", units: ["BAG"], default: "BAG" },
+        { name: "WHEEL PWD 1KG RS.76", units: ["BAG"], default: "BAG" },
+        { name: "CLO (6+1) RS.20", units: ["BOX", "DEZ", "PKT", "NOS"], default: "BOX" },
+        { name: "CLO (2+1) RS.55", units: ["BOX", "DEZ", "PKT", "NOS"], default: "BOX" },
+        { name: "CLO 150G RS.129", units: ["BOX", "DEZ", "NOS"], default: "BOX" },
+        { name: "CLINIC MALA RS.1", units: ["BOX"], default: "BOX" },
+        { name: "CLINIC MALA FENU RS.1", units: ["BOX"], default: "BOX" },
+        { name: "CLINIC MALA EGG RS.1", units: ["BOX"], default: "BOX" },
+        { name: "CLINIC 50ML RS.20", units: [" NOS", "PKT", "BOX"], default: "PKT" },
+        { name: "DOVE MALA TWIN (ANY) RS.5", units: ["BOX"], default: "BOX" },
+        { name: "DOVE MALA TWIN (MIX) RS.5", units: ["BOX"], default: "BOX" },
+        { name: "SUNSILK MALA BLACK RS.1", units: ["BOX"], default: "BOX" },
+        { name: "HOR MALA RS.5", units: ["BOX", "NOS"], default: "BOX" },
+        { name: "BOOST MALA RS.5", units: ["BOX", "NOS"], default: "BOX" },
+        { name: "HOR 200G JAR RS.105", units: ["BOX", "NOS", "DEZ"], default: "BOX" },
+        { name: "BOOST 200G JAR RS.110", units: ["BOX", "NOS", "DEZ"], default: "BOX" },
+        { name: "HOR 500G JAR RS.259", units: ["BOX", "NOS", "DEZ"], default: "BOX" },
+        { name: "BOOST 500G JAR RS.240", units: ["BOX", "NOS", "DEZ"], default: "BOX" },
+        { name: "BRU MALA RS.2", units: ["BOX", "NOS", "PKT"], default: "BOX" },
+        { name: "BRU MALA RS.5", units: ["BOX", "NOS"], default: "BOX" },
+        { name: "BRU MALA RS.10", units: ["BOX"], default: "BOX" },
+        { name: "BRU INST 50G PKT RS.100", units: ["BOX", "NOS", "MALA"], default: "BOX" },
+        { name: "BRU SS HTS RS.250", units: ["BOX", "NOS"], default: "BOX" },
+        { name: "BRU GL 100G RS.90", units: ["BOX", "NOS", "MALA"], default: "BOX" },
+        { name: "BRU GL 200G RS.180", units: ["BOX", "NOS", "DEZ"], default: "BOX" },
+        { name: "BRU GL 500G RS.450", units: ["BOX", "NOS", "DEZ"], default: "BOX" },
+        { name: "RED DUST 100G RS.25", units: ["BOX", "NOS", "MALA"], default: "BOX" },
+        { name: "RED DUST 250G RS.65", units: ["BOX", "NOS", "MALA", "DEZ"], default: "BOX" },
+        { name: "RED DUST 500G RS.160", units: ["BOX", "NOS", "DEZ"], default: "BOX" },
+        { name: "DR WASH BAR RS.38", units: ["BOX"], default: "BOX" },
+        { name: "QUAKER 1KG RS.210", units: ["BOX"], default: "BOX" },
+        { name: "QUAKER 400G RS.86", units: ["BOX"], default: "BOX" },
+        { name: "SURF FL 50ML POU RS.10", units: ["BOX"], default: "BOX" },
+        { name: "SURF TL 70ML POU RS.10", units: ["BOX"], default: "BOX" },
+        { name: "SURF LIQ POU (ANY) RS.10", units: ["BOX"], default: "BOX" },
+        { name: "SURF FL 1LTR POU RS.179", units: ["BOX", "NOS", "DEZ"], default: "BOX" },
+        { name: "SURF TL 1LTR POU RS.159", units: ["BOX", "NOS", "DEZ"], default: "BOX" },
+        { name: "SURF FL 1LTR BOT RS.255", units: ["BOX", "NOS", "DEZ"], default: "BOX" },
+        { name: "SURF TL 1LTR BOT RS.225", units: ["BOX", "NOS", "DEZ"], default: "BOX" },
+        { name: "SUNL LIQ POU RS.99", units: ["BOX", "NOS", "DEZ"], default: "BOX" },
+        { name: "SUNL LIQ 400G BOT RS.77", units: ["BOX", "NOS", "DEZ"], default: "BOX" },
+        { name: "SUNL LIQ 800G BOT RS.140", units: ["BOX", "NOS", "DEZ"], default: "BOX" },
+        { name: "SENSO 75G MINT GREEN RS.124.50", units: ["BOX", "DEZ"], default: "DEZ" },
+        { name: "SENSO 75G GEL BLUE RS.124.50", units: ["BOX", "DEZ"], default: "DEZ" },
+        { name: "GL&LOV (24+1) PKT RS.10", units: ["BOX", "PKT"], default: "PKT" },
+        { name: "GL&LOV 25G RS.70", units: ["BOX", "PKT", "NOS"], default: "PKT" },
+        { name: "LAKME ICONIC RS.210", units: ["BOX", "NOS"], default: "BOX" },
+        { name: "GOOD DAY 200GM (20) RS.45", units: ["BOX"], default: "BOX" },
+        { name: "50-50 150GM (40) RS.25", units: ["BOX"], default: "BOX" },
+        { name: "50-50 188GM (36) RS.35", units: ["BOX"], default: "BOX" },
+        { name: "ARROWROOT 150GM (60) RS.25", units: ["BOX"], default: "BOX" },
+        { name: "ARROWROOT 300GM (16) RS.50", units: ["BOX"], default: "BOX" },
+        { name: "KD RED 100G", units: ["KG", "BAG", "NOS"], default: "KG" },
+        { name: "KD RED 250G", units: ["KG", "BOX", "NOS"], default: "KG" },
+        { name: "KD RED 500G", units: ["KG", "BAG", "NOS"], default: "KG" },
+        { name: "KD RED 1KG", units: ["BOX", "NOS"], default: "NOS" },
+        { name: "KD RED HOTEL 1KG", units: ["BAG", "NOS"], default: "NOS" },
+        { name: "KD GREEN 100G", units: ["KG", "BAG", "NOS"], default: "KG" },
+        { name: "KD GREEN 250G", units: ["KG", "BOX", "NOS"], default: "KG" },
+        { name: "KD GREEN 500G", units: ["KG", "BAG", "NOS"], default: "KG" },
+        { name: "KD GREEN 1KG", units: ["BAG", "NOS"], default: "NOS" },
+        { name: "KD GREEN HOTEL 1KG", units: ["BAG", "NOS"], default: "NOS" },
+        { name: "KD LEAF 250G", units: ["BOX", "NOS", "DEZ"], default: "NOS" },
+        { name: "KD LEAF 500G", units: ["BOX", "NOS", "DEZ"], default: "NOS" },
+        { name: "TATA LEAF 250G", units: ["BOX", "NOS", "DEZ"], default: "NOS" },
+        { name: "TATA LEAF 500G", units: ["BOX", "NOS", "DEZ"], default: "NOS" },
+        { name: "TATA SALT CRYSTAL 1KG", units: ["BAG"], default: "BAG" },
+        { name: "TATA SALT POWDER 1KG", units: ["BAG"], default: "BAG" }
+    ];
+
+    const itemListContainer = document.getElementById("itemList");
+    const fabReview = document.getElementById("reviewOrderFab");
+    const fabClear = document.getElementById("clearFormFab");
+    const reviewModal = document.getElementById("reviewModal");
+    const addModal = document.getElementById("addModal");
+    const calcModal = document.getElementById("calcModal");
+    const damageModal = document.getElementById("damageModal");
+    const receiptModal = document.getElementById("receiptModal");
+    const historyModal = document.getElementById("historyModal");
+    const reviewListContainer = document.getElementById("reviewListContainer");
+    const hiddenClipboard = document.getElementById("hiddenClipboard");
+    const reviewItemCount = document.getElementById("reviewItemCount");
+    const appSection = document.getElementById("appSection");
+    
+    let currentActiveIndex = -1;
+    let lastInteractedIndex = -1;
+    let currentCalcFieldId = null;
+    let currentDamageFieldId = null;
+    let activeRcptField = null;
+
+    function renderItems() {
+        itemListContainer.innerHTML = '';
+        items.forEach((item, index) => {
+            const row = createItemRow(item, index);
+            itemListContainer.insertAdjacentHTML('beforeend', row);
+        });
+        updateFabState();
+        filterTable(false);
+    }
+
+    function createItemRow(item, index) {
+        const allowedUnits = item.units || ["BOX", "NOS"];
+        const defaultUnit = item.default || allowedUnits[0];
+        let unitOptionsHtml = '';
+        allowedUnits.forEach(unit => {
+            const isSelected = (unit === defaultUnit) ? 'selected' : '';
+            unitOptionsHtml += `<option value="${unit}" ${isSelected}>${unit}</option>`;
+        });
+        
+        return `
+            <div class="item-card" id="row_${index}">
+                <div class="item-info"><span class="item-name">${item.name}</span></div>
+                <div class="item-controls">
+                    <div class="stepper-control">
+                        <button class="stepper-btn decrement" onclick="changeQuantity(${index}, -1); hideKeyboard()">−</button>
+                        <input type="text" inputmode="none" readonly class="qty-input" id="qty_${index}" placeholder="0" onclick="openKeyboard(event, ${index})">
+                        <button class="stepper-btn increment" onclick="changeQuantity(${index}, 1); hideKeyboard()">+</button>
+                    </div>
+                    <select id="unit_${index}" onclick="hideKeyboard()">${unitOptionsHtml}</select>
+                </div>
+            </div>`;
+    }
+
+    renderItems();
+    
+    function openKeyboard(event, index) {
+        event.stopPropagation();
+        const kb = document.getElementById("customKeyboard");
+        const fab = document.getElementById("fabContainer");
+        currentActiveIndex = index;
+        document.querySelectorAll('.item-card').forEach(el => el.classList.remove('active-input'));
+        const row = document.getElementById(`row_${index}`);
+        if(row) row.classList.add('active-input');
+        kb.style.display = "flex";
+        kb.classList.add("active");
+        fab.classList.add("keyboard-open");
+    }
+
+    function hideKeyboard() {
+        const kb = document.getElementById("customKeyboard");
+        kb.style.display = "none";
+        kb.classList.remove("active");
+        document.getElementById("fabContainer").classList.remove("keyboard-open");
+        document.querySelectorAll('.item-card').forEach(el => el.classList.remove('active-input'));
+        currentActiveIndex = -1;
+    }
+
+    document.addEventListener('click', function(event) {
+        const kb = document.getElementById("customKeyboard");
+        if (kb.style.display === 'flex') {
+            if (!event.target.closest('#customKeyboard') && !event.target.classList.contains('qty-input')) {
+                hideKeyboard();
+            }
+        }
+        const calcKb = document.getElementById("calcKeyboard");
+        if (calcKb.style.display === 'flex') {
+            if (!event.target.closest('#calcKeyboard') && !event.target.closest('.calc-input-group')) {
+                hideCalcKeyboard();
+            }
+        }
+        const damageKb = document.getElementById("damageKeyboard");
+        if (damageKb.style.display === 'flex') {
+            if (!event.target.closest('#damageKeyboard') && !event.target.closest('.calc-input-group')) {
+                hideDamageKeyboard();
+            }
+        }
+        const modal = document.getElementById("receiptModal");
+        if (modal.classList.contains("open")) {
+            const rcptKb = document.getElementById("receiptKeyboard");
+            if (rcptKb.style.display === 'flex' && rcptKb.classList.contains("active")) {
+                if (!event.target.closest('#receiptKeyboard') && !event.target.classList.contains('amt-limit')) {
+                    hideReceiptKeyboard();
+                }
+            }
+        }
+    });
+
+    function pressKey(key) {
+        if (currentActiveIndex === -1) return;
+        const input = document.getElementById(`qty_${currentActiveIndex}`);
+        let currentVal = input.value;
+        if (key === 'backspace') {
+            input.value = currentVal.slice(0, -1);
+        } else if (key === '.') {
+            if (currentVal.includes('.')) return;
+            input.value = currentVal === "" ? "0." : currentVal + ".";
+        } else {
+            if (currentVal === '0' && key !== '.') currentVal = '';
+            input.value = currentVal + key;
+        }
+        checkHighlight(currentActiveIndex);
+    }
+
+    function changeQuantity(index, delta) {
+        const qtyInput = document.getElementById(`qty_${index}`);
+        let val = parseFloat(qtyInput.value) || 0;
+        val += delta;
+        if (val < 0) val = 0;
+        qtyInput.value = val > 0 ? val : "";
+        checkHighlight(index);
+    }
+
+    function filterTable(isTyping = false) {
+        const input = document.getElementById("searchBox");
+        const clearBtn = document.getElementById("clearSearchBtn");
+        const infoSection = document.querySelector(".info-section");
+        const hasText = input.value.length > 0;
+        clearBtn.style.display = hasText ? "block" : "none";
+        if(infoSection) infoSection.style.display = hasText ? "none" : "block";
+        const searchTerms = input.value.toUpperCase().split(' ').filter(term => term.length > 0); 
+        const isSearching = searchTerms.length > 0;
+        items.forEach((item, i) => {
+            const row = document.getElementById(`row_${i}`);
+            const qtyInput = document.getElementById(`qty_${i}`);
+            if (!row || !qtyInput) return;
+            const itemName = item.name.toUpperCase();
+            const hasQty = (parseFloat(qtyInput.value) || 0) > 0;
+            let matchesSearch = isSearching ? searchTerms.every(t => itemName.includes(t)) : false;
+            if (isSearching) {
+                if (matchesSearch) { row.style.display = "flex"; row.style.order = "1"; }
+                else if (hasQty) { row.style.display = "flex"; row.style.order = "2"; }
+                else { row.style.display = "none"; }
+            } else {
+                row.style.display = "flex"; row.style.order = "0";
+            }
+        });
+        if(isSearching && isTyping) { appSection.scrollTo({ top: 0, behavior: 'smooth' }); }
+    }
+
+    function clearSearch() {
+        document.getElementById("searchBox").value = "";
+        filterTable(false); 
+        if (lastInteractedIndex !== -1) {
+            const row = document.getElementById(`row_${lastInteractedIndex}`);
+            if (row) row.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } else { appSection.scrollTo({ top: 0, behavior: 'smooth' }); }
+    }
+    
+    function togglePartyClearBtn() {
+        const input = document.getElementById("partyName");
+        document.getElementById("clearPartyBtn").style.display = input.value.length > 0 ? "block" : "none";
+    }
+
+    function clearPartyName() {
+        document.getElementById("partyName").value = "";
+        togglePartyClearBtn();
+    }
+
+    function checkHighlight(index) {
+        lastInteractedIndex = index;
+        const val = parseFloat(document.getElementById(`qty_${index}`).value) || 0;
+        const row = document.getElementById(`row_${index}`);
+        if(row) row.classList.toggle("highlight-row", val > 0);
+        updateFabState();
+    }
+
+    function updateFabState() {
+        let orderedCount = 0;
+        items.forEach((_, i) => {
+            const q = document.getElementById(`qty_${i}`);
+            if(q && (parseFloat(q.value) || 0) > 0) orderedCount++;
+        });
+        fabReview.classList.toggle("visible", orderedCount > 0);
+        fabClear.classList.toggle("visible", orderedCount > 0);
+        reviewItemCount.textContent = orderedCount;
+    }
+
+    function generateOrder() {
+        const partyName = document.getElementById("partyName").value.trim(); 
+        if (partyName === "") {
+            alert("Please enter the Party Name.");
+            hideKeyboard();
+            document.querySelector(".info-section").style.display = "block";
+            appSection.scrollTo({ top: 0, behavior: 'smooth' });
+            document.getElementById("partyName").focus();
+            return;
+        }
+        
+        // Fix for Chrome: Save explicitly before UI transition
+        const isSaved = saveOrderToMemory(); 
+        
+        const modalTitle = document.getElementById("reviewModalTitle");
+        modalTitle.innerText = `Review Order for ${partyName.toUpperCase()}`;
+        updateReviewList();
+        hideKeyboard();
+        reviewModal.classList.add("open");
+    }
+
+    /* --- REVISED STORAGE LOGIC (CHROME FIX) --- */
+    function saveOrderToMemory() {
+        const partyNameInput = document.getElementById("partyName");
+        const partyName = partyNameInput ? partyNameInput.value.trim().toUpperCase() : "";
+        if (!partyName) return false;
+
+        let selectedItems = [];
+        items.forEach((item, index) => {
+            const qEl = document.getElementById(`qty_${index}`);
+            const uEl = document.getElementById(`unit_${index}`);
+            if (qEl && uEl) {
+                const qty = qEl.value;
+                if (qty && parseFloat(qty) > 0) {
+                    selectedItems.push({ name: item.name, qty: qty, unit: uEl.value });
+                }
+            }
+        });
+
+        if (selectedItems.length === 0) return false;
+
+        let orderData = {
+            partyName: partyName,
+            timestamp: new Date().toLocaleString(),
+            items: selectedItems
+        };
+
+        try {
+            let history = [];
+            const rawHistory = localStorage.getItem('orderHistory');
+            
+            if (rawHistory && rawHistory !== "undefined" && rawHistory !== "null") {
+                try {
+                    const parsed = JSON.parse(rawHistory);
+                    if (Array.isArray(parsed)) history = parsed;
+                } catch(e) { 
+                    console.error("Parse error, resetting history:", e);
+                    history = []; 
+                }
+            }
+
+            // Chrome Fix: Ensure we are always dealing with an array
+            if (!Array.isArray(history)) history = [];
+
+            const existingIdx = history.findIndex(h => h.partyName === partyName);
+            if (existingIdx !== -1) {
+                history[existingIdx] = orderData;
+            } else {
+                history.push(orderData);
+            }
+
+            localStorage.setItem('orderHistory', JSON.stringify(history));
+            return true;
+        } catch (e) {
+            console.error("Storage Error in Chrome:", e);
+            return false;
+        }
+    }
+
+    function openHistoryModal() {
+        hideKeyboard();
+        clearHistorySearch();
+        renderHistoryList();
+        historyModal.classList.add("open");
+    }
+
+    function renderHistoryList() {
+        const container = document.getElementById("historyListContainer");
+        let history = [];
+        try {
+            const raw = localStorage.getItem('orderHistory');
+            if (raw && raw !== "undefined" && raw !== "null") {
+                const parsed = JSON.parse(raw);
+                if (Array.isArray(parsed)) history = parsed;
+            }
+        } catch (e) { history = []; }
+        
+        if (history.length === 0) {
+            container.innerHTML = "<p style='text-align:center; padding:20px; color:#888;'>No saved orders found.</p>";
+            return;
+        }
+
+        let html = "";
+        for (let i = history.length - 1; i >= 0; i--) {
+            const order = history[i];
+            html += `
+                <div class="history-row-wrapper">
+                    <div class="history-row" ontouchstart="handleSwipeStart(event)" ontouchend="handleSwipeEnd(event, this)" data-party="${order.partyName}">
+                        <div class="history-item-content">
+                            <span class="history-name">${order.partyName}</span>
+                            <span class="history-date">${order.timestamp} (${order.items.length} items)</span>
+                        </div>
+                    </div>
+                    <div class="swipe-actions">
+                        <button class="swipe-action-btn btn-edit-action" onclick="loadOrder(${i})">Edit</button>
+                        <button class="swipe-action-btn btn-delete-action" onclick="deleteHistoryItem(${i})">Delete</button>
+                    </div>
+                </div>
+            `;
+        }
+        container.innerHTML = html;
+    }
+
+    function filterHistory() {
+        const input = document.getElementById("historySearchBox");
+        const clearBtn = document.getElementById("clearHistorySearchBtn");
+        const filter = input.value.toUpperCase();
+        const historyWrappers = document.querySelectorAll(".history-row-wrapper");
+        
+        clearBtn.style.display = input.value.length > 0 ? "block" : "none";
+
+        historyWrappers.forEach(wrapper => {
+            const row = wrapper.querySelector(".history-row");
+            const partyName = row ? row.getAttribute("data-party") : "";
+            if (partyName) {
+                wrapper.style.display = partyName.includes(filter) ? "block" : "none";
+            }
+        });
+    }
+
+    function clearHistorySearch() {
+        const hSearch = document.getElementById("historySearchBox");
+        if (hSearch) hSearch.value = "";
+        filterHistory();
+    }
+
+    function loadOrder(idx) {
+        let history = [];
+        try {
+            history = JSON.parse(localStorage.getItem('orderHistory') || '[]');
+        } catch (e) { return; }
+        
+        const order = history[idx];
+        if (!order) return;
+
+        confirmClearFormSilent(); 
+        document.getElementById("partyName").value = order.partyName;
+        togglePartyClearBtn();
+
+        order.items.forEach(savedItem => {
+            const currentIdx = items.findIndex(i => i.name === savedItem.name);
+            if (currentIdx !== -1) {
+                const qEl = document.getElementById(`qty_${currentIdx}`);
+                const uEl = document.getElementById(`unit_${currentIdx}`);
+                if (qEl) qEl.value = savedItem.qty;
+                if (uEl) uEl.value = savedItem.unit;
+                checkHighlight(currentIdx);
+            }
+        });
+
+        closeModal('historyModal');
+    }
+
+    function deleteHistoryItem(idx) {
+        if(confirm("Delete this shop from history?")) {
+            let history = [];
+            try {
+                history = JSON.parse(localStorage.getItem('orderHistory') || '[]');
+                history.splice(idx, 1);
+                localStorage.setItem('orderHistory', JSON.stringify(history));
+            } catch(e) {}
+            renderHistoryList();
+        }
+    }
+
+    function clearAllHistory() {
+        if (confirm("Delete all saved orders from memory? This cannot be undone.")) {
+            localStorage.removeItem('orderHistory');
+            renderHistoryList();
+        }
+    }
+
+    function shareDailySummary() {
+        let history = [];
+        try {
+            history = JSON.parse(localStorage.getItem('orderHistory') || '[]');
+        } catch (e) { history = []; }
+        
+        if (history.length === 0) { alert("No orders to share."); return; }
+
+        let text = `*DAILY ORDER SUMMARY*\nDate: ${new Date().toLocaleDateString()}\n--------------------------\n\n`;
+        history.forEach((order) => {
+            text += `*ORDER for ${order.partyName.toUpperCase()}*\n----------------\n`;
+            order.items.forEach((item, i) => {
+                text += `${i + 1}. ${item.name}: ${item.qty} ${item.unit}\n`;
+            });
+            text += `\n`; 
+        });
+        text += `--------------------------\nTotal Shops: ${history.length}`;
+        window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
+    }
+
+    /* --- UI HELPERS --- */
+    function updateReviewList() {
+        const partyName = document.getElementById("partyName").value.trim();
+        let orderText = `*ORDER for ${partyName.toUpperCase()}*\n----------------\n`;
+        let orderHtml = ``; 
+        let count = 1;
+        items.forEach((item, index) => {
+            const qEl = document.getElementById(`qty_${index}`);
+            if (qEl) {
+                const val = parseFloat(qEl.value) || 0;
+                if (val > 0) {
+                    const unit = document.getElementById(`unit_${index}`).value;
+                    orderText += `${count}. ${item.name}: ${val} ${unit}\n`;
+                    orderHtml += `<div class="review-row-wrapper">
+                                    <div class="review-row" data-idx="${index}" ontouchstart="handleSwipeStart(event)" ontouchend="handleSwipeEnd(event, this)">
+                                        <span class="review-item-name">${count}. ${item.name}</span>
+                                        <span class="review-item-qty"> : ${val} ${unit}</span>
+                                    </div>
+                                    <div class="swipe-actions">
+                                        <button class="swipe-action-btn btn-edit-action" onclick="confirmEdit(${index})">Edit</button>
+                                        <button class="swipe-action-btn btn-delete-action" onclick="confirmDelete(${index})">Delete</button>
+                                    </div>
+                                  </div>`;
+                    count++;
+                }
+            }
+        });
+        reviewListContainer.innerHTML = orderHtml;
+        hiddenClipboard.value = orderText;
+    }
+
+    let touchStartX = 0;
+    function handleSwipeStart(e) { touchStartX = e.changedTouches[0].screenX; }
+    function handleSwipeEnd(e, element) {
+        let touchEndX = e.changedTouches[0].screenX;
+        document.querySelectorAll('.review-row, .history-row').forEach(row => row.classList.remove('swiped'));
+        if (touchStartX - touchEndX > 70) element.classList.add('swiped');
+    }
+
+    function confirmDelete(index) {
+        if(confirm("Remove this item?")) {
+            const qEl = document.getElementById(`qty_${index}`);
+            if (qEl) qEl.value = "";
+            checkHighlight(index);
+            updateReviewList();
+            if (reviewListContainer.children.length === 0) closeModal('reviewModal');
+        }
+    }
+
+    function confirmEdit(index) {
+        closeModal('reviewModal');
+        setTimeout(() => {
+            const row = document.getElementById(`row_${index}`);
+            if (row) {
+                row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                openKeyboard(new Event('click'), index);
+            }
+        }, 300);
+    }
+
+    function closeModal(modalId) { 
+        document.getElementById(modalId).classList.remove("open"); 
+        if (modalId === 'calcModal') {
+            hideCalcKeyboard();
+            document.getElementById('mrp').value = '';
+            document.getElementById('scheme_pct').value = '';
+            document.getElementById('cd_pct').value = '';
+            document.getElementById('free_offer_qty').value = '';
+            ['price_margin', 'scheme_amt', 'price_after_scheme', 'cd_amt', 'normal', 'free_offer_result'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.innerText = '0.000';
+            });
+        }
+        if (modalId === 'damageModal') {
+            hideDamageKeyboard();
+            document.getElementById('dmrp').value = '';
+            document.getElementById('dpp').innerText = '0.000';
+            document.getElementById('dsf').innerText = '0.000';
+        }
+        if (modalId === 'receiptModal') {
+            hideReceiptKeyboard();
+            resetReceiptForm();
+        }
+    }
+    
+    function openAddModal() {
+        hideKeyboard();
+        const container = document.getElementById("customItemsList");
+        container.innerHTML = ""; addCustomRow(); 
+        addModal.classList.add("open");
+    }
+
+    function addCustomRow() {
+        const container = document.getElementById("customItemsList");
+        const div = document.createElement("div");
+        div.className = "custom-row";
+        div.innerHTML = `
+            <input type="text" class="custom-input-name" placeholder="Item Name">
+            <input type="tel" class="custom-input-qty" placeholder="Qty">
+            <select class="custom-select-unit">
+                <option value="BOX">BOX</option><option value="NOS">NOS</option><option value="KG">KG</option>
+                <option value="PKT">PKT</option><option value="DEZ">DEZ</option><option value="BAG">BAG</option>
+                <option value="JAR">JAR</option>
+            </select>
+            <button class="custom-delete-btn" onclick="this.parentElement.remove()">×</button>`;
+        container.appendChild(div);
+    }
+
+    function saveCustomItems() {
+        const rows = document.querySelectorAll(".custom-row");
+        let addedCount = 0;
+        rows.forEach(row => {
+            const name = row.querySelector(".custom-input-name").value.trim().toUpperCase();
+            const qtyVal = row.querySelector(".custom-input-qty").value.trim();
+            const unit = row.querySelector(".custom-select-unit").value;
+            if (name) {
+                const newItem = { name: name, units: ["BOX", "NOS", "KG", "PKT", "DEZ", "BAG", "JAR"], default: unit };
+                items.push(newItem);
+                const newIndex = items.length - 1;
+                itemListContainer.insertAdjacentHTML('beforeend', createItemRow(newItem, newIndex));
+                if (qtyVal && parseFloat(qtyVal) > 0) {
+                    const qEl = document.getElementById(`qty_${newIndex}`);
+                    if (qEl) qEl.value = qtyVal;
+                    checkHighlight(newIndex);
+                }
+                addedCount++;
+            }
+        });
+        if (addedCount > 0) { closeModal('addModal'); filterTable(false); }
+        else alert("Please enter at least one item name.");
+    }
+
+    function copyToClipboard(btnSelector, clipboardId) {
+        const area = document.getElementById(clipboardId);
+        area.select(); area.setSelectionRange(0, 99999);
+        document.execCommand('copy');
+        const btn = document.querySelector(btnSelector);
+        const originalText = btn.innerHTML;
+        btn.innerHTML = "✅ Copied!"; setTimeout(() => btn.innerHTML = originalText, 2000);
+    }
+
+    function sendToWhatsApp() { window.open(`https://wa.me/?text=${encodeURIComponent(hiddenClipboard.value)}`, '_blank'); }
+
+    function confirmClearFormSilent() {
+        document.getElementById("searchBox").value = "";
+        document.getElementById("partyName").value = "";
+        togglePartyClearBtn();
+        items.forEach((_, index) => {
+            const q = document.getElementById(`qty_${index}`);
+            if(q) { q.value = ""; document.getElementById(`row_${index}`).classList.remove("highlight-row"); }
+        });
+        updateFabState(); hideKeyboard(); filterTable(false);
+    }
+
+    function confirmClearForm() {
+        if(confirm("Are you sure you want to clear all quantities?")) {
+            confirmClearFormSilent();
+        }
+    }
+
+    /* --- CALCULATOR LOGIC (UNTOUCHED) --- */
+    function openCalcModal() { hideKeyboard(); runSchemeCalc(); calcModal.classList.add("open"); }
+    function openCalcKeyboard(fieldId) { currentCalcFieldId = fieldId; document.getElementById("calcKeyboard").style.display = "flex"; document.getElementById("calcKeyboard").classList.add("active"); document.getElementById("calcModalBody").style.paddingBottom = "180px"; }
+    function hideCalcKeyboard() { const kb = document.getElementById("calcKeyboard"); if(kb) { kb.style.display = "none"; kb.classList.remove("active"); } document.getElementById("calcModalBody").style.paddingBottom = "50px"; currentCalcFieldId = null; }
+    function pressCalcKey(key) {
+        if (!currentCalcFieldId) return;
+        const input = document.getElementById(currentCalcFieldId);
+        let currentVal = input.value;
+        if (key === 'backspace') input.value = currentVal.slice(0, -1);
+        else if (key === '.') { if (!currentVal.includes('.')) input.value = currentVal === "" ? "0." : currentVal + "."; }
+        else input.value = (currentVal === '0' && key !== '.') ? key : currentVal + key;
+        runSchemeCalc();
+    }
+    function runSchemeCalc() {
+        const mrp = parseFloat(document.getElementById('mrp').value) || 0;
+        const schemePct = parseFloat(document.getElementById('scheme_pct').value) || 0;
+        const cdPct = parseFloat(document.getElementById('cd_pct').value) || 0;
+        const freeQty = parseFloat(document.getElementById('free_offer_qty').value) || 0;
+        const marginPrice = mrp / 1.12;
+        const schemeAmt = marginPrice * (schemePct / 100);
+        const priceAfterScheme = marginPrice - schemeAmt;
+        const cdAmt = priceAfterScheme * (cdPct / 100);
+        const normal = priceAfterScheme - cdAmt;
+        document.getElementById('price_margin').innerText = marginPrice.toFixed(3);
+        document.getElementById('scheme_amt').innerText = schemeAmt.toFixed(3);
+        document.getElementById('price_after_scheme').innerText = priceAfterScheme.toFixed(3);
+        document.getElementById('cd_amt').innerText = cdAmt.toFixed(3);
+        document.getElementById('normal').innerText = normal.toFixed(3);
+        if (freeQty > 0) {
+            const offerPrice = normal * (freeQty / (freeQty + 1));
+            document.getElementById('free_offer_label').innerText = `${freeQty} + 1 Price:`;
+            document.getElementById('free_offer_result').innerText = offerPrice.toFixed(3);
+        } else {
+            document.getElementById('free_offer_label').innerText = `Free Offer Price:`;
+            document.getElementById('free_offer_result').innerText = '0.000';
+        }
+    }
+
+    /* --- DAMAGE MODAL LOGIC (UNTOUCHED) --- */
+    function openDamageModal() { hideKeyboard(); runDamageCalc(); damageModal.classList.add("open"); }
+    function openDamageKeyboard(fieldId) { currentDamageFieldId = fieldId; document.getElementById("damageKeyboard").style.display = "flex"; document.getElementById("damageKeyboard").classList.add("active"); document.getElementById("damageModalBody").style.paddingBottom = "180px"; }
+    function hideDamageKeyboard() { const kb = document.getElementById("damageKeyboard"); if(kb) { kb.style.display = "none"; kb.classList.remove("active"); } document.getElementById("damageModalBody").style.paddingBottom = "50px"; currentDamageFieldId = null; }
+    function pressDamageKey(key) {
+        if (!currentDamageFieldId) return;
+        const input = document.getElementById(currentDamageFieldId);
+        let currentVal = input.value;
+        if (key === 'backspace') input.value = currentVal.slice(0, -1);
+        else if (key === '.') { if (!currentVal.includes('.')) input.value = currentVal === "" ? "0." : currentVal + "."; }
+        else input.value = (currentVal === '0' && key !== '.') ? key : currentVal + key;
+        runDamageCalc();
+    }
+    function runDamageCalc() {
+        const dmrp = parseFloat(document.getElementById('dmrp').value) || 0;
+        document.getElementById('dpp').innerText = (dmrp * 0.8).toFixed(3);
+        document.getElementById('dsf').innerText = (dmrp / 1.15).toFixed(3);
+    }
+
+    /* --- RECEIPT MODAL LOGIC (UNTOUCHED) --- */
+    function openReceiptModal() {
+        hideKeyboard();
+        document.getElementById('receipt_date').value = new Date().toISOString().split('T')[0];
+        resetReceiptForm();
+        receiptModal.classList.add("open");
+    }
+
+    function openReceiptKeyboard(event, field) {
+        event.stopPropagation();
+        if (activeRcptField) activeRcptField.style.borderColor = "var(--receipt-border)";
+        activeRcptField = field;
+        activeRcptField.style.borderColor = "var(--receipt-green)";
+        document.getElementById("receiptKeyboard").style.display = "flex";
+        document.getElementById("receiptKeyboard").classList.add("active");
+        document.getElementById("receiptModalBody").style.paddingBottom = "200px";
+    }
+
+    function hideReceiptKeyboard() {
+        const kb = document.getElementById("receiptKeyboard");
+        if(kb) { kb.style.display = "none"; kb.classList.remove("active"); }
+        if (activeRcptField) activeRcptField.style.borderColor = "var(--receipt-border)";
+        document.getElementById("receiptModalBody").style.paddingBottom = "30px";
+        activeRcptField = null;
+    }
+
+    function pressReceiptKey(key) {
+        if (!activeRcptField) return;
+        let val = activeRcptField.value;
+        if (key === 'backspace') val = val.slice(0, -1);
+        else if (key === '.') { if (!val.includes('.')) val = (val==="")?"0.":val+"."; }
+        else val = (val==="0" && key!==".") ? key : val + key;
+        activeRcptField.value = val;
+        calculateReceipt();
+    }
+
+    function addReceiptRow(containerId, type) {
+        const container = document.getElementById(containerId);
+        const div = document.createElement('div');
+        if(type === 'bill') {
+            div.className = 'bill-grid';
+            div.innerHTML = `<div class="rcpt-group"><input type="text" class="bill-no" placeholder="No"></div>
+                             <div class="rcpt-group"><input type="date" class="bill-date" required></div>
+                             <div class="rcpt-group"><input type="text" inputmode="none" readonly class="bill-amt amt-limit" placeholder="0.00" onclick="openReceiptKeyboard(event, this)"></div>
+                             <button class="btn-action btn-del" onclick="this.parentElement.remove(); calculateReceipt();">✕</button>`;
+        } else {
+            div.className = 'pay-row-wrapper';
+            div.innerHTML = `
+                <div class="pay-grid">
+                    <div class="rcpt-group">
+                        <select class="pay-mode-select" onchange="toggleChequeVisibility(this); calculateReceipt();">
+                            <option value="Cash">Cash</option><option value="GPay">GPay</option><option value="QR Code">QR Code</option><option value="NEFT">NEFT</option><option value="Cheque">Cheque</option>
+                        </select>
+                    </div>
+                    <div class="rcpt-group">
+                        <input type="text" inputmode="none" readonly class="pay-amt amt-limit" placeholder="0.00" onclick="handlePayAmtClick(event, this)">
+                    </div>
+                    <button class="btn-action btn-del" onclick="this.parentElement.parentElement.remove(); calculateReceipt();">✕</button>
+                </div>
+                <div class="chq-grid-sub" style="display:none;">
+                    <div class="rcpt-group"><label style="font-size:0.7em">Chq No</label><input type="text" class="chq-no-sub" placeholder="No"></div>
+                    <div class="rcpt-group"><label style="font-size:0.7em">Chq Date</label><input type="date" class="chq-date-sub"></div>
+                    <div class="rcpt-group"><label style="font-size:0.7em">Chq Amt</label><input type="text" inputmode="none" readonly class="chq-amt-sub amt-limit" placeholder="0.00" onclick="openReceiptKeyboard(event, this)"></div>
+                </div>`;
+        }
+        container.appendChild(div);
+    }
+
+    function handlePayAmtClick(event, field) {
+        const modeSelect = field.closest('.pay-row-wrapper') ? field.closest('.pay-row-wrapper').querySelector('.pay-mode-select') : null;
+        if (modeSelect && modeSelect.value === 'Cheque') return; 
+        openReceiptKeyboard(event, field);
+    }
+
+    function toggleChequeVisibility(selectElement) {
+        const parent = selectElement.closest('.pay-row-wrapper');
+        const subGrid = parent.querySelector('.chq-grid-sub');
+        if (selectElement.value === 'Cheque') subGrid.style.display = 'grid';
+        else subGrid.style.display = 'none';
+    }
+
+    function calculateReceipt() {
+        let totalBill = 0;
+        document.querySelectorAll('.bill-amt').forEach(input => totalBill += parseFloat(input.value) || 0);
+        let received = 0;
+        document.querySelectorAll('.pay-amt').forEach(input => received += parseFloat(input.value) || 0);
+        document.getElementById('received_amt').value = received.toFixed(2);
+        document.getElementById('disp_total_bill').innerText = totalBill.toFixed(2);
+        document.getElementById('disp_balance').innerText = (totalBill - received).toFixed(2);
+    }
+
+    function resetReceiptForm() {
+        document.getElementById('cust_name').value = '';
+        document.getElementById('cust_phone').value = '';
+        document.getElementById('received_amt').value = '';
+        document.getElementById('rcpt_remarks').value = '';
+        document.getElementById('disp_total_bill').innerText = '0.00';
+        document.getElementById('disp_balance').innerText = '0.00';
+        const billCont = document.getElementById('bill_container');
+        billCont.innerHTML = `<div class="bill-grid">
+                            <div class="rcpt-group"><label>Bill No</label><input type="text" class="bill-no" placeholder="No"></div>
+                            <div class="rcpt-group"><label>Date *</label><input type="date" class="bill-date" required></div>
+                            <div class="rcpt-group"><label>Amount *</label><input type="text" inputmode="none" readonly class="bill-amt amt-limit" placeholder="0.00" onclick="openReceiptKeyboard(event, this)"></div>
+                            <button class="btn-action btn-add" onclick="addReceiptRow('bill_container', 'bill')">+</button>
+                        </div>`;
+        const payCont = document.getElementById('payment_container');
+        payCont.innerHTML = `<div class="pay-row-wrapper">
+                <div class="pay-grid">
+                    <div class="rcpt-group"><label>Mode</label>
+                        <select class="pay-mode-select" onchange="toggleChequeVisibility(this); calculateReceipt();">
+                            <option value="Cash">Cash</option><option value="GPay">GPay</option><option value="QR Code">QR Code</option><option value="NEFT">NEFT</option><option value="Cheque">Cheque</option>
+                        </select>
+                    </div>
+                    <div class="rcpt-group"><label>Amount *</label><input type="text" inputmode="none" readonly class="pay-amt amt-limit" placeholder="0.00" onclick="handlePayAmtClick(event, this)"></div>
+                    <button class="btn-action btn-add" onclick="addReceiptRow('payment_container', 'payment')">+</button>
+                </div>
+                <div class="chq-grid-sub" style="display:none;">
+                    <div class="rcpt-group"><label style="font-size:0.7em">Chq No</label><input type="text" class="chq-no-sub" placeholder="No"></div>
+                    <div class="rcpt-group"><label style="font-size:0.7em">Chq Date</label><input type="date" class="chq-date-sub"></div>
+                    <div class="rcpt-group"><label style="font-size:0.7em">Chq Amt</label><input type="text" inputmode="none" readonly class="chq-amt-sub amt-limit" placeholder="0.00" onclick="openReceiptKeyboard(event, this)"></div>
+                </div>
+            </div>`;
+    }
+
+    function getDisplayDate(dateStr) {
+        if(!dateStr) return "";
+        const [y, m, d] = dateStr.split('-');
+        return `${d}-${m}-${y}`;
+    }
+
+    function generateReceiptText() {
+        const name = document.getElementById('cust_name').value.trim();
+        if (!name) { alert("Customer Name is mandatory."); return null; }
+        const total = parseFloat(document.getElementById('disp_total_bill').innerText);
+        const salesman = document.getElementById('salesman').value;
+        const received = document.getElementById('received_amt').value || "0.00";
+        const balance = document.getElementById('disp_balance').innerText;
+        const rcptDate = getDisplayDate(document.getElementById('receipt_date').value);
+        const remarks = document.getElementById('rcpt_remarks').value.trim();
+
+        let msg = `*ST MARY'S DISTRIBUTORS*\n_Payment Receipt_\n--------------------------------\n`;
+        msg += `Date: *${rcptDate}*\nCustomer: *${name}*\n\n`;
+        msg += `*Payment Summary:*\n`;
+        document.querySelectorAll('.pay-row-wrapper').forEach(row => {
+            const mode = row.querySelector('.pay-mode-select').value;
+            const amt = row.querySelector('.pay-amt').value;
+            if(amt && parseFloat(amt) > 0) msg += `* Received ${mode}: Rs.${amt}\n`;
+        });
+        msg += `Salesman: *${salesman}*\n\n`;
+        msg += `*Bill Details:*\n`;
+        document.querySelectorAll('.bill-grid').forEach(row => {
+            const no = row.querySelector('.bill-no').value || "N/A";
+            const amt = row.querySelector('.bill-amt').value;
+            const bDate = getDisplayDate(row.querySelector('.bill-date').value);
+            if(amt && parseFloat(amt) > 0) msg += `* Bill No: ${no} - Rs.${amt} (${bDate})\n`;
+        });
+        msg += `\nTotal Bill: Rs.${total.toFixed(2)}\nReceived: Rs.${received}\n*Balance*: *Rs.${balance}*\n`;
+        msg += remarks ? `*Remarks: ${remarks}*\n` : `Remarks: -\n`;
+        msg += `--------------------------------\nThank you!`;
+        return msg;
+    }
+
+    function copyReceiptText() {
+        const text = generateReceiptText();
+        if(!text) return;
+        document.getElementById('hiddenRcptClipboard').value = text;
+        copyToClipboard('.btn-rcpt-copy', 'hiddenRcptClipboard');
+    }
+
+    function sendReceiptToCustomer() {
+        const text = generateReceiptText();
+        if(!text) return;
+        const phone = document.getElementById('cust_phone').value.trim();
+        const url = (phone) ? `https://wa.me/${phone}?text=${encodeURIComponent(text)}` : `https://wa.me/?text=${encodeURIComponent(text)}`;
+        window.open(url, '_blank');
+    }
+
+    function sendToSalesman() {
+        const name = document.getElementById('cust_name').value.trim();
+        if (!name) { alert("Customer Name is mandatory."); return; }
+        let msg = `*RECEIPT NOTIFICATION*\nCustomer: *${name}*\n`;
+        let total = 0;
+        document.querySelectorAll('.pay-row-wrapper').forEach(row => {
+            const mode = row.querySelector('.pay-mode-select').value;
+            const amt = parseFloat(row.querySelector('.pay-amt').value) || 0;
+            if(amt > 0) { msg += `*${mode}*: Rs.${amt.toFixed(2)}\n`; total += amt; }
+        });
+        msg += `Total Amount: *Rs.${total.toFixed(2)}*`;
+        window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+    }
+
+    async function handleWhatsAppPDF() {
+        const { jsPDF } = window.jspdf;
+        const name = document.getElementById('cust_name').value.trim();
+        if (!name) { alert("Customer Name is mandatory."); return; }
+        const total = parseFloat(document.getElementById('disp_total_bill').innerText);
+        const received = document.getElementById('received_amt').value || "0.00";
+        const balance = document.getElementById('disp_balance').innerText;
+        const rcptDate = getDisplayDate(document.getElementById('receipt_date').value);
+        const salesman = document.getElementById('salesman').value;
+        const doc = new jsPDF({ unit: 'mm', format: [80, 150] });
+        doc.setFontSize(10); doc.text("ST MARY'S DISTRIBUTORS", 40, 10, {align:'center'});
+        doc.text(`Customer: ${name}`, 5, 20);
+        doc.text(`Total: Rs.${total.toFixed(2)}`, 5, 30);
+        doc.text(`Received: Rs.${received}`, 5, 40);
+        doc.text(`Balance: Rs.${balance}`, 5, 50);
+        doc.text(`Salesman: ${salesman}`, 5, 60);
+        const pdfBlob = doc.output('blob');
+        const file = new File([pdfBlob], `Receipt_${name}.pdf`, { type: 'application/pdf' });
+        if (navigator.share) await navigator.share({ files: [file], text: 'Receipt PDF' });
+        else window.open(`https://wa.me/?text=${encodeURIComponent(generateReceiptText())}`, '_blank');
+    }
+
+    document.querySelectorAll('.modal-overlay').forEach(overlay => {
+        overlay.addEventListener('click', function(e) { if (e.target === this) closeModal(this.id); });
+    });
+</script>
+
+<script>
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('service-worker.js').then(reg => {
+    reg.onupdatefound = () => {
+      const newWorker = reg.installing;
+      newWorker.onstatechange = () => {
+        if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+          if (confirm("New version available. Refresh now?")) {
+            window.location.reload();
+          }
+        }
+      };
+    };
+  });
+}
+</script>
+</body>
+
+</html>
